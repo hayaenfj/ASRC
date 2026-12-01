@@ -13,11 +13,12 @@ LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration pa
 | `core` | smallest reusable base | TLS, DNS/HTTP, Git, jq, ripgrep and Python |
 | `web` | default application inspection | core plus reconnaissance and security scanner CLIs |
 | `browser` | browser-assisted inspection | web plus Node.js and Chromium headless shell |
-| `full` | opt-in active validation | web plus Metasploit, ExploitDB, Hydra, Masscan and SecLists |
+| `forensics` | offline evidence analysis | core plus disk, file, metadata and packet-analysis CLIs |
+| `full` | opt-in complete runtime | web, browser and forensics plus Metasploit, ExploitDB, Hydra, Masscan and SecLists |
 
-The official arm64 Kali base measured about 148 MB locally. On 2026-12-01, Podman reported about 370 MB for `core`, 844 MB for `web`, 1.70 GB for `browser` and 5.05 GB for the opt-in `full` image. Exact size changes with Kali rolling packages and architecture; measure the built image instead of treating these as fixed release sizes.
+The official arm64 Kali base measured about 148 MB locally. On 2026-12-01, Podman reported about 370 MB for `core`, 844 MB for `web`, 1.70 GB for `browser` and 706 MB for `forensics`. The combined `full` image is materially larger than any individual profile. Exact size changes with Kali rolling packages and architecture; measure the built image instead of treating these as fixed release sizes.
 
-The default inventory covers common reconnaissance, web assessment and headless-browser workflows. The `web` profile includes `nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox` and `sqlmap`; `browser` adds headless-browser support. ASRC uses the corresponding signed Kali packages. Product-specific services, MCP servers, report helpers and embedded agents are intentionally excluded. BBOT and Playwright CLI are also excluded from the base profiles because they are normally installed from PyPI/npm rather than Kali; a consumer that needs them should add a pinned derived layer.
+The default inventory covers common reconnaissance, web assessment, headless-browser and offline evidence-analysis workflows. The `web` profile includes `nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox` and `sqlmap`; `browser` adds headless-browser support. The independent `forensics` profile includes The Sleuth Kit, EWF tools, YARA, binary and metadata analysis, file carving, and packet-analysis CLIs. `full` combines every profile and adds the active-validation tools. ASRC uses the corresponding signed Kali packages. Product-specific services, MCP servers, report helpers and embedded agents are intentionally excluded. Dedicated memory-analysis frameworks, BBOT and Playwright CLI are excluded from the base profiles because Kali does not currently provide all of them as signed packages; a consumer that needs them should add a pinned derived layer.
 
 `full` is intentionally offensive-capable so an authorized agent can verify exploitability and then confirm a fix. ASRC does not decide who or what may be tested: the caller must enforce target scope, approvals, network egress, rate limits and command/evidence retention.
 
@@ -31,6 +32,9 @@ make smoke-web
 # Optional browser runtime:
 make build-browser
 make smoke-browser
+# Optional offline evidence-analysis runtime:
+make build-forensics
+make smoke-forensics
 ```
 
 `ASRC_ENGINE=podman` (or `make ENGINE=podman`) selects Podman explicitly. The runtime user is UID 1000, setuid/setgid bits and file capabilities are removed, and the baseline smoke test uses a read-only root filesystem with all capabilities dropped. Profile-specific smoke tests add only the capabilities documented below.
@@ -54,6 +58,7 @@ The agent may request a missing package, but an external builder performs the im
 - Mount one writable work directory at `/work`.
 - Standard mode runs as UID 1000 with a read-only root filesystem, a bounded `/tmp`, `no-new-privileges`, dropped capabilities, process/memory limits and an explicit network policy.
 - `browser` adds only `SYS_CHROOT` so Chromium can retain its own process sandbox; it does not require `SYS_ADMIN` or `--no-sandbox`.
+- `forensics` analyzes mounted evidence as UID 1000 without added capabilities. Mount source evidence read-only and write derived artifacts only under `/work`.
 - An active `full` command may override the user to UID 0 and add only `NET_RAW` and/or `NET_ADMIN` when the selected tool needs raw packets. Never use `--privileged`, host namespaces, a container-engine socket or broad host mounts.
 - Inject credentials at runtime; never bake them into an ASRC image.
 - Pin the resulting image digest for an engagement.

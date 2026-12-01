@@ -7,7 +7,7 @@ extras=
 engine="${ASRC_ENGINE:-}"
 
 usage() {
-    echo "usage: scripts/build.sh [--profile core|web|browser|full] [--tag IMAGE] [--add PACKAGE ...]" >&2
+    echo "usage: scripts/build.sh [--profile core|web|browser|forensics|full] [--tag IMAGE] [--add PACKAGE ...]" >&2
     exit 2
 }
 
@@ -36,7 +36,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-case "$profile" in core|web|browser|full) ;; *) usage ;; esac
+case "$profile" in core|web|browser|forensics|full) ;; *) usage ;; esac
 if [ -z "$engine" ]; then
     if command -v docker >/dev/null 2>&1; then engine=docker
     elif command -v podman >/dev/null 2>&1; then engine=podman

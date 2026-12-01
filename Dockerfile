@@ -17,7 +17,8 @@ RUN set -eu; \
       core) profile_files="core" ;; \
       web) profile_files="core web" ;; \
       browser) profile_files="core web browser" ;; \
-      full) profile_files="core web full" ;; \
+      forensics) profile_files="core forensics" ;; \
+      full) profile_files="core web browser forensics full" ;; \
       *) echo "unknown ASRC profile: $ASRC_PROFILE" >&2; exit 2 ;; \
     esac; \
     for package in $ASRC_EXTRA_PACKAGES; do \

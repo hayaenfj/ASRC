@@ -11,13 +11,15 @@ if [ -z "$engine" ]; then
 fi
 
 profile="$($engine image inspect --format '{{ index .Config.Labels "io.asrc.profile" }}' "$image")"
-case "$profile" in core|web|browser|full) ;; *) echo "invalid image profile: $profile" >&2; exit 1 ;; esac
+case "$profile" in core|web|browser|forensics|full) ;; *) echo "invalid image profile: $profile" >&2; exit 1 ;; esac
 
 required="curl jq python3 git rg wget whois telnet"
 case "$profile" in
     web|browser|full) required="$required nmap nuclei httpx-toolkit subfinder katana ffuf dalfox feroxbuster gobuster sqlmap whatweb nikto testssl wpscan" ;;
 esac
 if [ "$profile" = browser ]; then required="$required node npm chromium-headless-shell"; fi
+if [ "$profile" = forensics ]; then required="$required fls mmls ewfinfo exiftool yara bulk_extractor foremost testdisk hashdeep tshark tcpdump sqlite3 binwalk strings"; fi
+if [ "$profile" = full ]; then required="$required node npm chromium-headless-shell fls mmls ewfinfo exiftool yara bulk_extractor foremost testdisk hashdeep tshark tcpdump sqlite3 binwalk strings"; fi
 if [ "$profile" = full ]; then required="$required msfconsole searchsploit hydra masscan"; fi
 
 $engine run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
@@ -33,7 +35,7 @@ $engine run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
 for command in $required; do
     $engine run --rm --entrypoint sh "$image" -c "command -v '$command' >/dev/null"
 done
-if [ "$profile" = browser ]; then
+if [ "$profile" = browser ] || [ "$profile" = full ]; then
     $engine run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m \
         --cap-drop ALL --cap-add SYS_CHROOT --security-opt no-new-privileges \
         --network none --entrypoint chromium-headless-shell "$image" \
