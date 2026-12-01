@@ -11,13 +11,13 @@ LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration pa
 | Profile | Purpose | Contents |
 | --- | --- | --- |
 | `core` | smallest reusable base | TLS, DNS/HTTP, Git, jq, ripgrep and Python |
-| `web` | default application inspection | core plus ARTEX-style recon/scanner CLIs |
+| `web` | default application inspection | core plus reconnaissance and security scanner CLIs |
 | `browser` | browser-assisted inspection | web plus Node.js and Chromium headless shell |
 | `full` | opt-in active validation | web plus Metasploit, ExploitDB, Hydra, Masscan and SecLists |
 
 The official arm64 Kali base measured about 148 MB locally. On 2026-12-01, Podman reported about 370 MB for `core`, 844 MB for `web`, 1.70 GB for `browser` and 5.05 GB for the opt-in `full` image. Exact size changes with Kali rolling packages and architecture; measure the built image instead of treating these as fixed release sizes.
 
-The default inventory is grounded in the generic tools used by ARTEX and Shannon. ARTEX contributes its direct recon chain (`nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox` and `sqlmap`) to `web`; Shannon contributes the headless-browser requirement in `browser`. ASRC uses the corresponding signed Kali packages. Product-specific services, MCP servers, report helpers and embedded agents are intentionally excluded. BBOT and Playwright CLI are also excluded from the base profiles because they are installed by those projects from PyPI/npm rather than Kali; a consumer that needs them should add a pinned derived layer.
+The default inventory covers common reconnaissance, web assessment and headless-browser workflows. The `web` profile includes `nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox` and `sqlmap`; `browser` adds headless-browser support. ASRC uses the corresponding signed Kali packages. Product-specific services, MCP servers, report helpers and embedded agents are intentionally excluded. BBOT and Playwright CLI are also excluded from the base profiles because they are normally installed from PyPI/npm rather than Kali; a consumer that needs them should add a pinned derived layer.
 
 `full` is intentionally offensive-capable so an authorized agent can verify exploitability and then confirm a fix. ASRC does not decide who or what may be tested: the caller must enforce target scope, approvals, network egress, rate limits and command/evidence retention.
 
