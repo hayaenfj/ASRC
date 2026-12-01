@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+profile="$(cat /usr/local/share/asrc/profile)"
+packages="$(wc -l < /usr/local/share/asrc/packages.tsv | tr -d ' ')"
+printf 'ASRC profile=%s packages=%s arch=%s\n' "$profile" "$packages" "$(uname -m)"

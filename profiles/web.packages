@@ -1,0 +1,14 @@
+nmap
+nuclei
+httpx-toolkit
+subfinder
+katana
+ffuf
+dalfox
+feroxbuster
+gobuster
+sqlmap
+whatweb
+nikto
+testssl.sh
+wpscan

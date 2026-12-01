@@ -1,0 +1,71 @@
+# ASRC — Agent Security Runtime Container
+
+ASRC is a minimal OCI runtime for AI security agents. It supplies inspectable Kali CLI tools without a desktop, human login environment, embedded agent or runtime package installation. Images default to non-root; the opt-in active mode may run a single `full` container command as root with narrowly selected capabilities.
+
+ASRC is an image package, not an orchestrator. The caller owns authorization, scope, credentials, network policy, command history and evidence. A consumer such as Shirubeki can derive its worker image from ASRC and add its own agent.
+
+LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration packages, not ASRC profiles. They may use ASRC as a lower-level runtime, but provider SDKs, model credentials, attack scenarios and evaluation storage remain outside this image.
+
+## Images
+
+| Profile | Purpose | Contents |
+| --- | --- | --- |
+| `core` | smallest reusable base | TLS, DNS/HTTP, Git, jq, ripgrep and Python |
+| `web` | default application inspection | core plus ARTEX-style recon/scanner CLIs |
+| `browser` | browser-assisted inspection | web plus Node.js and Chromium headless shell |
+| `full` | opt-in active validation | web plus Metasploit, ExploitDB, Hydra, Masscan and SecLists |
+
+The official arm64 Kali base measured about 148 MB locally. On 2026-12-01, Podman reported about 370 MB for `core`, 844 MB for `web`, 1.70 GB for `browser` and 5.05 GB for the opt-in `full` image. Exact size changes with Kali rolling packages and architecture; measure the built image instead of treating these as fixed release sizes.
+
+The default inventory is grounded in the generic tools used by ARTEX and Shannon. ARTEX contributes its direct recon chain (`nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox` and `sqlmap`) to `web`; Shannon contributes the headless-browser requirement in `browser`. ASRC uses the corresponding signed Kali packages. Product-specific services, MCP servers, report helpers and embedded agents are intentionally excluded. BBOT and Playwright CLI are also excluded from the base profiles because they are installed by those projects from PyPI/npm rather than Kali; a consumer that needs them should add a pinned derived layer.
+
+`full` is intentionally offensive-capable so an authorized agent can verify exploitability and then confirm a fix. ASRC does not decide who or what may be tested: the caller must enforce target scope, approvals, network egress, rate limits and command/evidence retention.
+
+ASRC deliberately does not use the broad `kali-linux-core` or `kali-linux-headless` metapackages: they pull SSH, sudo, human login tooling and server packages that an agent runtime does not need. The curated profiles keep the useful Kali tools without turning the image into a general-purpose Kali installation. `full` still contains PostgreSQL as a Metasploit dependency, but service startup is blocked and no port is exposed.
+
+## Build and verify
+
+```sh
+make build-web
+make smoke-web
+# Optional browser runtime:
+make build-browser
+make smoke-browser
+```
+
+`ASRC_ENGINE=podman` (or `make ENGINE=podman`) selects Podman explicitly. The runtime user is UID 1000, setuid/setgid bits and file capabilities are removed, and the baseline smoke test uses a read-only root filesystem with all capabilities dropped. Profile-specific smoke tests add only the capabilities documented below.
+
+## Add a tool
+
+Create a derived, cached image rather than installing into a running inspection:
+
+```sh
+scripts/build.sh --profile web --add amass --tag asrc:web-amass
+scripts/smoke.sh asrc:web-amass
+```
+
+Package names are validated and resolved only through Kali's signed repository. Each image records installed versions in `/usr/local/share/asrc/packages.tsv`, its profile in `/usr/local/share/asrc/profile`, and package license texts under `/usr/share/doc/*/copyright`.
+
+The agent may request a missing package, but an external builder performs the image mutation. Standard inspections stay non-root; active `full` commands elevate explicitly. Both use an immutable package set identified by the image digest.
+
+## Runtime contract
+
+- Pass the agent command as the container command.
+- Mount one writable work directory at `/work`.
+- Standard mode runs as UID 1000 with a read-only root filesystem, a bounded `/tmp`, `no-new-privileges`, dropped capabilities, process/memory limits and an explicit network policy.
+- `browser` adds only `SYS_CHROOT` so Chromium can retain its own process sandbox; it does not require `SYS_ADMIN` or `--no-sandbox`.
+- An active `full` command may override the user to UID 0 and add only `NET_RAW` and/or `NET_ADMIN` when the selected tool needs raw packets. Never use `--privileged`, host namespaces, a container-engine socket or broad host mounts.
+- Inject credentials at runtime; never bake them into an ASRC image.
+- Pin the resulting image digest for an engagement.
+
+For example, an isolated lab runner can grant raw-packet access to one command without making the container privileged:
+
+```sh
+podman run --rm --user 0:0 --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=256m \
+  --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN \
+  --security-opt no-new-privileges --network lab \
+  asrc:full nmap -sS target
+```
+
+ASRC's source is MIT licensed. Kali and installed tools retain their own licenses in the image.
