@@ -8,15 +8,15 @@ ASRCは、AIセキュリティエージェント向けのOCIランタイムイ�
 
 ## 開発状況
 
-ASRCは開発プレビューです。GitHub Actionsにネイティブamd64/arm64のCIと、手動起動するGHCR公開ワークフローを追加しました。初回のホステッド実行を検証中です。下表はローカル検証時点の結果です。タグ、digest固定、来歴証明の検証、現時点の制限は[CI・イメージ公開手順](docs/releases.md)を参照してください。
+ASRCは開発プレビューです。GitHub Actionsでネイティブamd64/arm64のCIと、手動起動するGHCR公開を行います。[初回のホステッドCI](https://github.com/hayaenfj/ASRC/actions/runs/46842170526)では、全10組のビルド・smokeが成功しました。タグ、digest固定、来歴証明の検証、現時点の制限は[CI・イメージ公開手順](docs/releases.md)を参照してください。
 
 | 環境 | ビルド | smoke |
 | --- | --- | --- |
 | ネイティブarm64（Podman） | 全5プロファイル成功 | 全5プロファイル成功 |
+| ネイティブamd64（Podman、GitHub Actions） | 全5プロファイル成功 | 全5プロファイル成功 |
 | arm64上のQEMUによるamd64実行 | 全5プロファイル成功 | core・web・forensics成功。browser・fullはChromium sandbox起動で失敗 |
-| ネイティブamd64 | 未検証 | 未検証 |
 
-QEMU環境では、ブラウザー検証に必要なuser namespace操作が失敗しました。ネイティブamd64での挙動は未確認です。browser/fullを評価する際も、記載したsandbox要件を維持してください。[amd64検証記録](docs/amd64-verification.md)と[実装状況](docs/implementation-progress.md)に詳細を記録しています。
+QEMU環境では、ブラウザー検証に必要なuser namespace操作が失敗しました。GitHub Actionsのネイティブamd64では、同じsmokeが成功しています。browser/fullを評価する際も、記載したsandbox要件を維持してください。[amd64検証記録](docs/amd64-verification.md)と[実装状況](docs/implementation-progress.md)に詳細を記録しています。
 
 ## プロファイル
 

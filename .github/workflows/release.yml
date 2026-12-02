@@ -43,10 +43,10 @@ jobs:
       RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
       BASE: ${{ needs.prepare.outputs.base }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: build/evidence
       - name: Publish multi-architecture profiles
@@ -68,31 +68,36 @@ jobs:
             echo "$profile=$digest" >> "$GITHUB_OUTPUT"
             jq -n --arg profile "$profile" --arg digest "$digest" --arg amd64 "$amd" --arg arm64 "$arm" '{profile:$profile,digest:$digest,platforms:{amd64:$amd64,arm64:$arm64}}' > "build/$profile.json"
           done
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.core }}
           push-to-registry: true
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.web }}
           push-to-registry: true
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.browser }}
           push-to-registry: true
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.forensics }}
           push-to-registry: true
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.images.outputs.full }}
           push-to-registry: true
+          create-storage-record: false
       - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
       - name: Publish completion marker
         id: marker
@@ -103,11 +108,12 @@ jobs:
           printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_REPOSITORY_OWNER" --password-stdin
           oras push "$image:release-set-$RELEASE_ID" --artifact-type application/vnd.asrc.release-set.v1+json release-set.json:application/vnd.asrc.release-set.v1+json
           echo "digest=$(oras resolve "$image:release-set-$RELEASE_ID")" >> "$GITHUB_OUTPUT"
-      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.images.outputs.image }}
           subject-digest: ${{ steps.marker.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
       - name: Publish GitHub Release
         run: |
           tar -czf evidence.tar.gz -C build evidence

@@ -1,5 +1,10 @@
 # amd64 verification — 2026-12-02
 
+Update: [native GitHub Actions CI](https://github.com/hayaenfj/ASRC/actions/runs/46842170526)
+subsequently passed build and smoke for all five profiles on both native amd64
+and arm64. The QEMU observations below remain a record of the local limitation.
+The native build/smoke gap is closed; functional conformance remains pending.
+
 ## Environment and scope
 
 The available machine and Podman VM are arm64/aarch64. amd64 execution uses

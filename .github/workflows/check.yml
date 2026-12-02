@@ -15,10 +15,11 @@ jobs:
     outputs:
       base: ${{ steps.base.outputs.image }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: make check
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - id: base
         run: |
           digest=$(docker buildx imagetools inspect docker.io/kalilinux/kali-rolling:latest --format '{{.Manifest.Digest}}')

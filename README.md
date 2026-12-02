@@ -11,18 +11,19 @@ LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration pa
 ## Project status
 
 ASRC is a development preview. GitHub Actions now defines native amd64/arm64 CI
-and manual GHCR publication. The first hosted run is being validated; the table
-below records the local verification baseline. See [CI and image publication](docs/releases.md)
+and manual GHCR publication. All ten native profile/platform combinations passed
+the [first hosted CI run](https://github.com/hayaenfj/ASRC/actions/runs/46842170526).
+See [CI and image publication](docs/releases.md)
 for release tags, digest pinning, provenance verification and current limits.
 
 | Environment | Build | Smoke |
 | --- | --- | --- |
 | Native arm64 (Podman) | All five profiles passed | All five passed |
+| Native amd64 (Podman, GitHub Actions) | All five profiles passed | All five passed |
 | amd64 under QEMU on arm64 | All five profiles passed | core, web and forensics passed; browser and full failed at Chromium sandbox startup |
-| Native amd64 | Not yet verified | Not yet verified |
 
 The QEMU environment failed the user-namespace operation required by the browser
-probe. Native amd64 behavior is still unverified. Keep the documented sandbox
+probe. Native amd64 passed the same smoke on GitHub Actions. Keep the documented sandbox
 requirements when evaluating browser/full. See [amd64 verification](docs/amd64-verification.md)
 for the results and [implementation progress](docs/implementation-progress.md)
 for completed and remaining work.
