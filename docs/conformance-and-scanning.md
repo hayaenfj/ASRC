@@ -6,8 +6,9 @@ emits a JSON result. Each suite runs with a read-only root filesystem, networkin
 disabled, a read-only probe mount, bounded tmpfs, 2 GiB memory and 256 processes.
 Baseline suites run as UID 1000 with no capabilities. Browser adds SYS_CHROOT;
 active full runs as UID 0 with only NET_RAW. Suites have 90-second
-limits (180 seconds for full), followed by forced termination after a five-second
-grace period if needed. A failed suite makes the command fail, while the
+limits (180 seconds for full), with a five-second forced-termination grace period.
+Podman also imposes an independent engine deadline ten seconds above the suite
+limit, including when container signal syscalls are denied. A failed suite makes the command fail, while the
 remaining suites still run and appear in the report.
 
 ```sh
@@ -18,7 +19,10 @@ ASRC_ENGINE=podman scripts/conformance.sh asrc:full build/conformance.json
 See [probe definitions](../tests/probes/README.md) for exact coverage. These are
 representative workflows, not a functional guarantee for every installed tool.
 They use generated local fixtures, a loopback HTTP server and a loopback SYN
-scan. Captured evidence and external targets are never used. Other tools retain
+scan. The fixture server shuts down through a loopback HTTP request, without
+requiring permission to signal a child process. Proxy variables are cleared and
+stdin processing is disabled for Nuclei. Captured evidence and external targets
+are never used. Other tools retain
 the existing smoke command-presence checks.
 
 ## SBOM generation and scanning
