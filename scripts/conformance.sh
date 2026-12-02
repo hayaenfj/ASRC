@@ -20,6 +20,9 @@ for component in $components; do
         browser) set -- "$@" --cap-add SYS_CHROOT ;;
         full) set -- --user 0:0 --cap-add NET_RAW; limit=180 ;;
     esac
+    case "${engine##*/}" in
+        podman) set -- "$@" --timeout "$((limit + 10))" ;;
+    esac
     if "$engine" run --rm --platform "linux/$arch" --read-only --network none \
         --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /work:rw,noexec,nosuid,size=64m,mode=1777 \
         --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g \
