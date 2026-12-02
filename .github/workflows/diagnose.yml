@@ -19,7 +19,6 @@ jobs:
           sudo podman run --rm --timeout 40 --read-only --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /work:rw,noexec,nosuid,size=64m,mode=1777 --env HTTP_PROXY= --env HTTPS_PROXY= --env http_proxy= --env https_proxy= --env NO_PROXY=127.0.0.1,localhost --env no_proxy=127.0.0.1,localhost --volume "$PWD/tests/probes:/probes:ro" --entrypoint sh "$image" -c '
             set -eu
             . /probes/server.sh
-            trap "set +e; echo cleanup-start; ps -eo pid,ppid,stat,args; kill -KILL $server_pid; echo server-killed; wait $server_pid; echo server-reaped" EXIT
             timeout --signal=QUIT --kill-after=5s 15s nuclei -u http://127.0.0.1:8765/ -t /probes/nuclei.yaml -duc -ni -no-stdin -nc -jsonl -timeout 5 -retries 0 -hm
             echo "diagnostic: nuclei returned successfully"
           '
