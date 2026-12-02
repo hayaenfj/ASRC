@@ -52,6 +52,8 @@ release interface. The original design remains Proposed pending these updates.
 - Native GitHub Actions subsequently passed all ten build/smoke combinations.
   GHCR preview publication, multi-architecture tags and GitHub provenance were
   implemented; see [CI and releases](releases.md).
-- Not yet verified: Docker, measured peak-disk/headroom acceptance, functional
-  probes, portfolio compressed-size acceptance and the full design's release
-  evidence/SBOM/vulnerability requirements.
+- Representative functional probes, SBOM attestations and report-only scans were
+  subsequently published and verified; see [conformance and scanning](conformance-and-scanning.md).
+- Not yet verified: Docker, measured peak-disk/headroom acceptance, full per-tool
+  functional coverage, portfolio compressed-size acceptance, Kali vulnerability
+  mapping accuracy and the design's complete release schema requirements.

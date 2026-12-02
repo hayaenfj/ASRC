@@ -84,3 +84,22 @@ gh attestation verify oci://ghcr.io/hayaenfj/asrc@sha256:CHILD_DIGEST \
 
 These checks establish binding to the published image and scanner execution,
 not the absence of vulnerabilities or full coverage of every security workflow.
+
+## Verified publication
+
+The [first SBOM/conformance preview](https://github.com/hayaenfj/ASRC/releases/tag/2026.12.02-322545d-r46857678678a1)
+passed all ten native build/smoke/conformance/scan jobs and all ten child SBOM
+attestations in the [publication run](https://github.com/hayaenfj/ASRC/actions/runs/46857678678).
+Downloaded evidence was checked against the signed release set: both hash
+manifests passed, every probe suite passed, Syft and conformance image IDs
+matched, and every child SPDX attestation verified. The source CI also passed
+[all ten combinations](https://github.com/hayaenfj/ASRC/actions/runs/46857677637).
+
+Full's package-only SPDX is about 7.9 MB, within the attestation limit; the full
+118 MB SPDX and rich Syft catalog are retained. The Release body lists Critical
+and High match candidates for each architecture. Web reports 28/142 and full
+31/151 respectively. These counts are not deduplicated or adjudicated and must
+not be interpreted as confirmed exploitable vulnerabilities or dismissed merely
+because Kali's OS mapping is uncertain. Most Web Critical/High matches came
+from Go modules, with additional Ruby-gem matches. Manual triage is the next
+security priority; automated issue creation remains deferred.

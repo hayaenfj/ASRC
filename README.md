@@ -50,10 +50,10 @@ ASRC deliberately does not use the broad `kali-linux-core` or `kali-linux-headle
 
 Images are public at `ghcr.io/hayaenfj/asrc` for amd64 and arm64. Select a profile
 and release from [GitHub Releases](https://github.com/hayaenfj/ASRC/releases).
-For example, the first verified preview can be pulled with:
+For example, this verified preview can be pulled with:
 
 ```sh
-podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-acd5e83-r46843079501a1
+podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-322545d-r46857678678a1
 ```
 
 The matching `release-set.json` lists all profile and platform digests. Verify
