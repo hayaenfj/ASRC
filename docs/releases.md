@@ -6,7 +6,7 @@ permissions and does not log into GHCR. Actions are pinned by full commit SHA.
 Each image job uses a fresh runner and reports disk capacity; no automatic
 pruning is performed.
 
-The manually dispatched **Publish images** workflow resolves one official Kali
+The manually dispatched or weekly **Publish images** workflow resolves one official Kali
 index digest for the matrix. Each successful native build/smoke pushes a
 candidate reference and uploads its identity, package inventory, smoke result
 and digest. Only after all ten jobs succeed does the publisher create five
@@ -18,9 +18,11 @@ and attests an OCI release-set artifact, then creates a GitHub prerelease with
 gh workflow run release.yml --repo hayaenfj/ASRC
 ```
 
-Tags have the form `<profile>-YYYY.MM.DD-<source>-r<run-id>a<attempt>`. There are
+The weekly schedule is Monday 03:17 UTC (12:17 JST). Tags have the form
+`<profile>-YYYY.MM.DD-<source>-r<run-id>a<attempt>`. There are
 no mutable `latest` or `rolling` tags. A rerun gets a new attempt suffix instead
-of rebuilding over an earlier tag. Candidate tags are not complete releases.
+of rebuilding over an earlier tag when rerunning the entire workflow. Candidate
+tags and the source tag reserved at preparation are not complete releases.
 Select a profile from an attested `release-set-<release-id>` record and pin its
 digest. A GitHub prerelease is a human-facing copy of that record.
 
@@ -37,11 +39,14 @@ Verify provenance for the chosen profile digest as well, using the same
 attestation does not establish trusted completion. Retained earlier complete
 sets can be selected by digest for rollback; no tags are moved. No automated
 registry deletion is configured, and indefinite retention is not guaranteed.
+The final GitHub Release job consumes a retained payload artifact and can be
+retried independently after a failure. A failure before publication completion
+requires a new full-workflow run; existing profile tags are never overwritten.
 
 This initial publication is a development preview. It does not yet provide
 functional conformance, SBOM attestations, vulnerability scanning/issue
 automation, signed repository snapshot equality, or the design's full schema
 validation. Captured APT evidence describes observed rolling inputs; it does
-not guarantee historical rebuilds. Weekly publication remains disabled until
-the first manual native release is verified. The package must be public in
+not guarantee historical rebuilds. The first native image set was published and
+verified before enabling the weekly schedule. The package must be public in
 GHCR for anonymous pulls; that is verified separately after first publication.

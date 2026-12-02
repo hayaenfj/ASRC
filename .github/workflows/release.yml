@@ -1,6 +1,8 @@
 name: Publish images
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -9,6 +11,8 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     outputs:
       base: ${{ steps.identity.outputs.base }}
       release_id: ${{ steps.identity.outputs.release_id }}
@@ -16,10 +20,14 @@ jobs:
       - id: identity
         env:
           SOURCE: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           digest=$(docker buildx imagetools inspect docker.io/kalilinux/kali-rolling:latest --format '{{.Manifest.Digest}}')
           echo "base=docker.io/kalilinux/kali-rolling@$digest" >> "$GITHUB_OUTPUT"
-          echo "release_id=$(date -u +%Y.%m.%d)-${SOURCE:0:7}-r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          release_id="$(date -u +%Y.%m.%d)-${SOURCE:0:7}-r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$release_id" -f "sha=$SOURCE" >/dev/null
   native:
     needs: prepare
     permissions:
@@ -98,7 +106,7 @@ jobs:
           subject-digest: ${{ steps.images.outputs.full }}
           push-to-registry: true
           create-storage-record: false
-      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
       - name: Publish completion marker
         id: marker
         run: |
@@ -114,7 +122,30 @@ jobs:
           subject-digest: ${{ steps.marker.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
-      - name: Publish GitHub Release
+      - name: Archive release payload
         run: |
           tar -czf evidence.tar.gz -C build evidence
-          gh release create "$RELEASE_ID" release-set.json evidence.tar.gz --prerelease --target "$GITHUB_SHA" --title "ASRC $RELEASE_ID" --notes "Development preview. All five profiles passed native amd64 and arm64 smoke. Pin image digests from release-set.json. SBOM, vulnerability scanning and functional conformance are pending."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-payload
+          path: |
+            release-set.json
+            evidence.tar.gz
+          retention-days: 30
+  release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-payload
+      - name: Publish GitHub Release from the reserved source tag
+        run: |
+          gh release create "$RELEASE_ID" release-set.json evidence.tar.gz --verify-tag --prerelease --title "ASRC $RELEASE_ID" --notes "Development preview. All five profiles passed native amd64 and arm64 smoke. Pin image digests from release-set.json. SBOM, vulnerability scanning and functional conformance are pending."
