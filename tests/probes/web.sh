@@ -15,4 +15,5 @@ timeout --kill-after=5s 20s ffuf -u http://127.0.0.1:8765/FUZZ -w /work/words.tx
 jq -e '.results | any(.input.FUZZ == "index.html" and .status == 200)' /work/ffuf.json >/dev/null
 echo 'web: nuclei' >&2
 timeout --kill-after=5s 30s nuclei -u http://127.0.0.1:8765/ -t /probes/nuclei.yaml -duc -ni -no-stdin -nc -jsonl -timeout 5 -retries 0 > /work/nuclei.jsonl
+echo 'web: nuclei finished' >&2
 jq -e 'select(."template-id" == "asrc-local-marker")' /work/nuclei.jsonl >/dev/null

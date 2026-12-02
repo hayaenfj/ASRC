@@ -20,4 +20,5 @@ jobs:
             set -eu
             . /probes/server.sh
             timeout --signal=QUIT --kill-after=5s 15s nuclei -u http://127.0.0.1:8765/ -t /probes/nuclei.yaml -duc -ni -no-stdin -nc -jsonl -timeout 5 -retries 0 -hm
+            echo 'diagnostic: nuclei returned successfully'
           '
