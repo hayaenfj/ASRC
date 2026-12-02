@@ -44,8 +44,8 @@ jobs:
           mkdir -p build/evidence
           sudo env ASRC_ENGINE=podman ASRC_KALI_IMAGE="$ASRC_KALI_IMAGE" scripts/build.sh --profile "$PROFILE" --platform "linux/$ARCH"
           sudo env ASRC_ENGINE=podman scripts/smoke.sh "asrc:$PROFILE-$ARCH" "$PROFILE" 2>&1 | tee build/evidence/smoke.log
-          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --json > build/evidence/identity.json
-          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --packages > build/evidence/packages.tsv
+          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --json | tee build/evidence/identity.json >/dev/null
+          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --packages | tee build/evidence/packages.tsv >/dev/null
           df -h / > build/evidence/disk.txt
       - name: Push verified candidate
         if: inputs.publish
