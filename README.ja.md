@@ -38,6 +38,16 @@ fullは、認可された環境で攻撃成立と修正効果を検証するた�
 
 `kali-linux-core` や `kali-linux-headless` のような広範なメタパッケージは使いません。SSH、sudo、人間向けログイン環境、サーバーパッケージの導入を避けるためです。fullにはMetasploitの依存としてPostgreSQLが含まれますが、サービスの自動起動を抑止し、ポートを公開しません。
 
+## 公開プレビューイメージ
+
+`ghcr.io/hayaenfj/asrc` でamd64・arm64向けイメージをpublic公開しています。[GitHub Releases](https://github.com/hayaenfj/ASRC/releases)からプロファイルとリリースを選んでください。最初の検証済みプレビューは次のコマンドで取得できます。
+
+```sh
+podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-acd5e83-r46843079501a1
+```
+
+対応する `release-set.json` に全プロファイルとプラットフォームのdigestを記録しています。[来歴証明](docs/releases.md)を検証し、調査ではdigestを固定してください。GitHub ActionsはPRとpushを検証します。週次公開は月曜03:17 UTC（12:17 JST）で、手動起動も可能です。プレビュー段階のため、SBOM証明・脆弱性スキャン・機能conformanceは今後の対象です。
+
 ## ビルドと検証
 
 ```sh

@@ -49,5 +49,9 @@ release interface. The original design remains Proposed pending these updates.
 - amd64 emulated builds and smoke were subsequently checked; see
   [amd64 verification](amd64-verification.md). Browser/full remain blocked by
   sandbox namespace behavior in the available QEMU environment.
-- Not yet verified: native amd64, Docker, native CI runner capacity, functional probes,
-  registry publication, portfolio compressed-size acceptance and release evidence.
+- Native GitHub Actions subsequently passed all ten build/smoke combinations.
+  GHCR preview publication, multi-architecture tags and GitHub provenance were
+  implemented; see [CI and releases](releases.md).
+- Not yet verified: Docker, measured peak-disk/headroom acceptance, functional
+  probes, portfolio compressed-size acceptance and the full design's release
+  evidence/SBOM/vulnerability requirements.

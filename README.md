@@ -46,6 +46,22 @@ The default inventory covers common reconnaissance, web assessment, headless-bro
 
 ASRC deliberately does not use the broad `kali-linux-core` or `kali-linux-headless` metapackages: they pull SSH, sudo, human login tooling and server packages that an agent runtime does not need. The curated profiles keep the useful Kali tools without turning the image into a general-purpose Kali installation. `full` still contains PostgreSQL as a Metasploit dependency, but service startup is blocked and no port is exposed.
 
+## Published preview images
+
+Images are public at `ghcr.io/hayaenfj/asrc` for amd64 and arm64. Select a profile
+and release from [GitHub Releases](https://github.com/hayaenfj/ASRC/releases).
+For example, the first verified preview can be pulled with:
+
+```sh
+podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-acd5e83-r46843079501a1
+```
+
+The matching `release-set.json` lists all profile and platform digests. Verify
+the [release provenance](docs/releases.md) and pin a digest for an investigation.
+GitHub Actions checks pull requests and pushes; weekly publication runs on
+Monday at 03:17 UTC and can also be started manually. These are preview images;
+SBOM attestations, vulnerability scanning and functional conformance are pending.
+
 ## Build and verify
 
 ```sh
