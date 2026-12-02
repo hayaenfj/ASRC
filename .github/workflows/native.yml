@@ -52,9 +52,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo env ASRC_ENGINE=podman scripts/smoke.sh "asrc:$PROFILE-$ARCH" "$PROFILE" 2>&1 | tee build/evidence/smoke.log
-          sudo env ASRC_ENGINE=podman scripts/conformance.sh "asrc:$PROFILE-$ARCH" build/evidence/conformance.json 2>&1 | tee build/evidence/conformance.log
           sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --json | tee build/evidence/identity.json >/dev/null
           sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --packages | tee build/evidence/packages.tsv >/dev/null
+          sudo env ASRC_ENGINE=podman scripts/conformance.sh "asrc:$PROFILE-$ARCH" build/evidence/conformance.json 2>&1 | tee build/evidence/conformance.log
           df -h / > build/evidence/disk.txt
       - name: Generate SBOM and vulnerability evidence
         env:

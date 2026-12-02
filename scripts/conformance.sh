@@ -26,6 +26,9 @@ for component in $components; do
     if "$engine" run --rm --platform "linux/$arch" --read-only --network none \
         --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /work:rw,noexec,nosuid,size=64m,mode=1777 \
         --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g \
+        --env HTTP_PROXY= --env HTTPS_PROXY= --env ALL_PROXY= \
+        --env http_proxy= --env https_proxy= --env all_proxy= \
+        --env NO_PROXY=127.0.0.1,localhost --env no_proxy=127.0.0.1,localhost \
         "$@" --volume "$root/tests/probes:/probes:ro" --entrypoint timeout "$image" \
         --kill-after=5s "${limit}s" sh "/probes/$component.sh" >&2; then
         status=passed
