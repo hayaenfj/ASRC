@@ -1,0 +1,14 @@
+id: asrc-local-marker
+info:
+  name: ASRC synthetic loopback fixture
+  author: ASRC
+  severity: info
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers:
+      - type: word
+        part: body
+        words:
+          - ASRC-CONFORMANCE

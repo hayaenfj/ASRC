@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+. /probes/server.sh
+curl --silent --fail http://127.0.0.1:8765/ | grep -qx ASRC-CONFORMANCE
+httpx-toolkit -u http://127.0.0.1:8765/ -silent -duc -nc -sc > /work/httpx.txt
+grep -Fq '[200]' /work/httpx.txt
+nmap -sT -Pn -n -p 8765 -oX /work/nmap.xml 127.0.0.1 >/dev/null
+python3 /probes/port-open.py /work/nmap.xml
+printf 'index.html\nabsent\n' > /work/words.txt
+ffuf -u http://127.0.0.1:8765/FUZZ -w /work/words.txt -mc 200 -t 1 -noninteractive -of json -o /work/ffuf.json >/dev/null 2>&1
+jq -e '.results | any(.input.FUZZ == "index.html" and .status == 200)' /work/ffuf.json >/dev/null
+nuclei -u http://127.0.0.1:8765/ -t /probes/nuclei.yaml -duc -ni -silent -jsonl -timeout 5 -retries 0 > /work/nuclei.jsonl
+jq -e 'select(."template-id" == "asrc-local-marker")' /work/nuclei.jsonl >/dev/null

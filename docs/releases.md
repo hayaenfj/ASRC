@@ -8,8 +8,9 @@ pruning is performed.
 
 The manually dispatched or weekly **Publish images** workflow resolves one official Kali
 index digest for the matrix. Each successful native build/smoke pushes a
-candidate reference and uploads its identity, package inventory, smoke result
-and digest. Only after all ten jobs succeed does the publisher create five
+candidate reference and uploads its identity, package inventory, smoke and
+functional-probe results, SBOM, vulnerability report and digest. Only after all
+ten jobs and their child SBOM attestations succeed does the publisher create five
 multi-architecture profile tags and GitHub provenance attestations. It pushes
 and attests an OCI release-set artifact, then creates a GitHub prerelease with
 `release-set.json` and the evidence archive.
@@ -43,10 +44,12 @@ The final GitHub Release job consumes a retained payload artifact and can be
 retried independently after a failure. A failure before publication completion
 requires a new full-workflow run; existing profile tags are never overwritten.
 
-This initial publication is a development preview. It does not yet provide
-functional conformance, SBOM attestations, vulnerability scanning/issue
-automation, signed repository snapshot equality, or the design's full schema
-validation. Captured APT evidence describes observed rolling inputs; it does
+This publication is a development preview. It includes representative functional
+conformance, package SBOM attestations and report-only vulnerability scans; see
+[coverage and limitations](conformance-and-scanning.md). It does not yet provide
+vulnerability issue automation, signed repository snapshot equality, full
+per-tool functional coverage or the design's complete schema validation.
+Captured APT evidence describes observed rolling inputs; it does
 not guarantee historical rebuilds. The first native image set was published and
 verified before enabling the weekly schedule. The package must be public in
 GHCR for anonymous pulls; that is verified separately after first publication.

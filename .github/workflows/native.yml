@@ -44,9 +44,22 @@ jobs:
           mkdir -p build/evidence
           sudo env ASRC_ENGINE=podman ASRC_KALI_IMAGE="$ASRC_KALI_IMAGE" scripts/build.sh --profile "$PROFILE" --platform "linux/$ARCH"
           sudo env ASRC_ENGINE=podman scripts/smoke.sh "asrc:$PROFILE-$ARCH" "$PROFILE" 2>&1 | tee build/evidence/smoke.log
+          sudo env ASRC_ENGINE=podman scripts/conformance.sh "asrc:$PROFILE-$ARCH" build/evidence/conformance.json 2>&1 | tee build/evidence/conformance.log
           sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --json | tee build/evidence/identity.json >/dev/null
           sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --packages | tee build/evidence/packages.tsv >/dev/null
           df -h / > build/evidence/disk.txt
+      - name: Generate SBOM and vulnerability evidence
+        env:
+          PROFILE: ${{ matrix.profile }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          scripts/install-scanners.sh
+          sudo scripts/scan.sh "containers-storage:localhost/asrc:$PROFILE-$ARCH" build/evidence
+          jq -e '.suites | length > 0 and all(.status == "passed")' build/evidence/conformance.json >/dev/null
+          test "$(wc -c < build/evidence/sbom.spdx.json)" -lt 16777216
+          cd build/evidence
+          sha256sum conformance.json identity.json packages.tsv smoke.log conformance.log scan.sha256 > evidence.sha256
       - name: Push verified candidate
         if: inputs.publish
         env:

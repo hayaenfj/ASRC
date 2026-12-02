@@ -46,7 +46,7 @@ fullは、認可された環境で攻撃成立と修正効果を検証するた�
 podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-acd5e83-r46843079501a1
 ```
 
-対応する `release-set.json` に全プロファイルとプラットフォームのdigestを記録しています。[来歴証明](docs/releases.md)を検証し、調査ではdigestを固定してください。GitHub ActionsはPRとpushを検証します。週次公開は月曜03:17 UTC（12:17 JST）で、手動起動も可能です。プレビュー段階のため、SBOM証明・脆弱性スキャン・機能conformanceは今後の対象です。
+対応する `release-set.json` に全プロファイルとプラットフォームのdigestを記録しています。[来歴証明](docs/releases.md)を検証し、調査ではdigestを固定してください。GitHub ActionsはPRとpushを検証します。週次公開は月曜03:17 UTC（12:17 JST）で、手動起動も可能です。新しいリリースにはパッケージSBOMの証明、結果報告型の脆弱性スキャン、代表的なローカル機能テストを含めます。[検証範囲と制限](docs/conformance-and-scanning.md)を確認してください。Kaliの脆弱性データ対応付けは未検証のため、検出0件は安全性の証明ではありません。
 
 ## ビルドと検証
 

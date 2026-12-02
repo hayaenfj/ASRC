@@ -59,8 +59,10 @@ podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-acd5e83-r46843079501a1
 The matching `release-set.json` lists all profile and platform digests. Verify
 the [release provenance](docs/releases.md) and pin a digest for an investigation.
 GitHub Actions checks pull requests and pushes; weekly publication runs on
-Monday at 03:17 UTC and can also be started manually. These are preview images;
-SBOM attestations, vulnerability scanning and functional conformance are pending.
+Monday at 03:17 UTC and can also be started manually. New releases include
+attested package SBOMs, report-only vulnerability scans and representative local
+functional probes. See [coverage and limitations](docs/conformance-and-scanning.md);
+Kali vulnerability mapping remains unvalidated and zero matches do not mean clean.
 
 ## Build and verify
 

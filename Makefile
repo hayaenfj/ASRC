@@ -13,7 +13,9 @@ help:
 check:
 	sh -n scripts/*.sh
 	sh -n tests/*.sh
+	sh -n tests/probes/*.sh
 	sh tests/test-profiles.sh
+	sh tests/test-sbom.sh
 	@for profile in profiles/*.packages; do \
 		test -s "$$profile"; \
 		awk 'NF != 1 || $$0 !~ /^[a-z0-9][a-z0-9+.-]*$$/ { print FILENAME ":" FNR ": invalid package"; bad=1 } END { exit bad }' "$$profile"; \
@@ -48,3 +50,7 @@ smoke-forensics:
 
 smoke-full:
 	ASRC_ENGINE=$(ENGINE) scripts/smoke.sh asrc:full
+
+.PHONY: conformance-core conformance-web conformance-browser conformance-forensics conformance-full
+conformance-core conformance-web conformance-browser conformance-forensics conformance-full:
+	ASRC_ENGINE=$(ENGINE) scripts/conformance.sh asrc:$(patsubst conformance-%,%,$@)
