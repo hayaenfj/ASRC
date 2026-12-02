@@ -13,6 +13,7 @@ printf '{"image_id":"%s","profile":"%s","architecture":"%s","suites":[' "$image"
 separator=
 failed=0
 for component in $components; do
+    echo "conformance: running $component" >&2
     set -- --user 1000:1000
     limit=90
     case "$component" in
@@ -23,7 +24,7 @@ for component in $components; do
         --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /work:rw,noexec,nosuid,size=64m,mode=1777 \
         --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g \
         "$@" --volume "$root/tests/probes:/probes:ro" --entrypoint timeout "$image" \
-        "${limit}s" sh "/probes/$component.sh" >&2; then
+        --kill-after=5s "${limit}s" sh "/probes/$component.sh" >&2; then
         status=passed
     else
         status=failed

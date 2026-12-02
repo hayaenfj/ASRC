@@ -6,7 +6,8 @@ emits a JSON result. Each suite runs with a read-only root filesystem, networkin
 disabled, a read-only probe mount, bounded tmpfs, 2 GiB memory and 256 processes.
 Baseline suites run as UID 1000 with no capabilities. Browser adds SYS_CHROOT;
 active full runs as UID 0 with only NET_RAW. Suites have 90-second
-limits (180 seconds for full). A failed suite makes the command fail, while the
+limits (180 seconds for full), followed by forced termination after a five-second
+grace period if needed. A failed suite makes the command fail, while the
 remaining suites still run and appear in the report.
 
 ```sh
