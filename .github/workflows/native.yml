@@ -1,0 +1,69 @@
+name: Native image verification
+on:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+      release_id:
+        type: string
+        default: check
+      base:
+        type: string
+        required: true
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [core, web, browser, forensics, full]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install build engine and report capacity
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y podman
+          df -h /
+          sudo podman info
+          sudo git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build and smoke on native CPU
+        env:
+          PROFILE: ${{ matrix.profile }}
+          ARCH: ${{ matrix.arch }}
+          ASRC_KALI_IMAGE: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$(case "$ARCH" in amd64) echo x86_64;; arm64) echo aarch64;; esac)"
+          make check
+          mkdir -p build/evidence
+          sudo env ASRC_ENGINE=podman ASRC_KALI_IMAGE="$ASRC_KALI_IMAGE" scripts/build.sh --profile "$PROFILE" --platform "linux/$ARCH"
+          sudo env ASRC_ENGINE=podman scripts/smoke.sh "asrc:$PROFILE-$ARCH" "$PROFILE" 2>&1 | tee build/evidence/smoke.log
+          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --json > build/evidence/identity.json
+          sudo podman run --rm --network none "asrc:$PROFILE-$ARCH" asrc-info --packages > build/evidence/packages.tsv
+          df -h / > build/evidence/disk.txt
+      - name: Push verified candidate
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          PROFILE: ${{ matrix.profile }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${REPOSITORY,,}"
+          printf '%s' "$GH_TOKEN" | sudo podman login ghcr.io --username "$OWNER" --password-stdin
+          sudo podman push --digestfile build/evidence/digest "asrc:$PROFILE-$ARCH" "docker://$image:candidate-$RELEASE_ID-$PROFILE-$ARCH"
+          sudo podman logout ghcr.io
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: evidence-${{ matrix.profile }}-${{ matrix.arch }}
+          path: build/evidence/
+          retention-days: 30

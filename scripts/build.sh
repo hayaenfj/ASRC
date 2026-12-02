@@ -74,8 +74,13 @@ else
     set --
 fi
 
-"$engine" pull "$@" docker.io/kalilinux/kali-rolling:latest
-base=$("$engine" image inspect --format '{{index .RepoDigests 0}}' docker.io/kalilinux/kali-rolling:latest)
+requested_base=${ASRC_KALI_IMAGE:-docker.io/kalilinux/kali-rolling:latest}
+case "$requested_base" in
+    docker.io/kalilinux/kali-rolling:latest|docker.io/kalilinux/kali-rolling@sha256:*) ;;
+    *) echo 'only the official Kali base is allowed' >&2; exit 2 ;;
+esac
+"$engine" pull "$@" "$requested_base"
+base=$("$engine" image inspect --format '{{index .RepoDigests 0}}' "$requested_base")
 case "$base" in
     docker.io/kalilinux/kali-rolling@sha256:*) ;;
     *) echo 'cannot resolve the official Kali base digest' >&2; exit 1 ;;

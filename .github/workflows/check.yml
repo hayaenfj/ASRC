@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.base.outputs.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: make check
+      - id: base
+        run: |
+          digest=$(docker buildx imagetools inspect docker.io/kalilinux/kali-rolling:latest --format '{{.Manifest.Digest}}')
+          echo "image=docker.io/kalilinux/kali-rolling@$digest" >> "$GITHUB_OUTPUT"
+  native:
+    needs: contract
+    uses: ./.github/workflows/native.yml
+    with:
+      base: ${{ needs.contract.outputs.base }}

@@ -10,9 +10,10 @@ LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration pa
 
 ## Project status
 
-ASRC is a development preview. The source and local build workflow are available
-for evaluation; native amd64 release validation and automated registry publication
-are still pending.
+ASRC is a development preview. GitHub Actions now defines native amd64/arm64 CI
+and manual GHCR publication. The first hosted run is being validated; the table
+below records the local verification baseline. See [CI and image publication](docs/releases.md)
+for release tags, digest pinning, provenance verification and current limits.
 
 | Environment | Build | Smoke |
 | --- | --- | --- |

@@ -1,0 +1,114 @@
+name: Publish images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ghcr-publication
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.identity.outputs.base }}
+      release_id: ${{ steps.identity.outputs.release_id }}
+    steps:
+      - id: identity
+        env:
+          SOURCE: ${{ github.sha }}
+        run: |
+          digest=$(docker buildx imagetools inspect docker.io/kalilinux/kali-rolling:latest --format '{{.Manifest.Digest}}')
+          echo "base=docker.io/kalilinux/kali-rolling@$digest" >> "$GITHUB_OUTPUT"
+          echo "release_id=$(date -u +%Y.%m.%d)-${SOURCE:0:7}-r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+  native:
+    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/native.yml
+    with:
+      publish: true
+      base: ${{ needs.prepare.outputs.base }}
+      release_id: ${{ needs.prepare.outputs.release_id }}
+  publish:
+    needs: [prepare, native]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+      BASE: ${{ needs.prepare.outputs.base }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: build/evidence
+      - name: Publish multi-architecture profiles
+        id: images
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_REPOSITORY_OWNER" --password-stdin
+          for profile in core web browser forensics full; do
+            amd=$(cat "build/evidence/evidence-$profile-amd64/digest")
+            arm=$(cat "build/evidence/evidence-$profile-arm64/digest")
+            tag="$image:$profile-$RELEASE_ID"
+            if docker buildx imagetools inspect "$tag" >/dev/null 2>&1; then
+              echo "refusing to overwrite $tag" >&2; exit 1
+            fi
+            docker buildx imagetools create --tag "$tag" "$image@$amd" "$image@$arm"
+            digest=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            echo "$profile=$digest" >> "$GITHUB_OUTPUT"
+            jq -n --arg profile "$profile" --arg digest "$digest" --arg amd64 "$amd" --arg arm64 "$arm" '{profile:$profile,digest:$digest,platforms:{amd64:$amd64,arm64:$arm64}}' > "build/$profile.json"
+          done
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.images.outputs.core }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.images.outputs.web }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.images.outputs.browser }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.images.outputs.forensics }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.images.outputs.full }}
+          push-to-registry: true
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
+      - name: Publish completion marker
+        id: marker
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          jq -S -s --arg id "$RELEASE_ID" --arg source "$GITHUB_SHA" --arg base "$BASE" '{schema_version:1,release_id:$id,source_revision:$source,base:$base,profiles:sort_by(.profile)}' build/core.json build/web.json build/browser.json build/forensics.json build/full.json > release-set.json
+          printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_REPOSITORY_OWNER" --password-stdin
+          oras push "$image:release-set-$RELEASE_ID" --artifact-type application/vnd.asrc.release-set.v1+json release-set.json:application/vnd.asrc.release-set.v1+json
+          echo "digest=$(oras resolve "$image:release-set-$RELEASE_ID")" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-name: ${{ steps.images.outputs.image }}
+          subject-digest: ${{ steps.marker.outputs.digest }}
+          push-to-registry: true
+      - name: Publish GitHub Release
+        run: |
+          tar -czf evidence.tar.gz -C build evidence
+          gh release create "$RELEASE_ID" release-set.json evidence.tar.gz --prerelease --target "$GITHUB_SHA" --title "ASRC $RELEASE_ID" --notes "Development preview. All five profiles passed native amd64 and arm64 smoke. Pin image digests from release-set.json. SBOM, vulnerability scanning and functional conformance are pending."

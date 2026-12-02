@@ -33,6 +33,8 @@ ARG KALI_IMAGE
 LABEL org.opencontainers.image.title="Agent Security Runtime Container" \
       org.opencontainers.image.description="Minimal Kali-based CLI runtime for AI security agents" \
       org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/hayaenfj/ASRC" \
+      org.opencontainers.image.revision="${ASRC_SOURCE_REVISION}" \
       io.asrc.profile="${ASRC_PROFILE}"
 
 COPY profiles/ /usr/local/share/asrc/profiles/
