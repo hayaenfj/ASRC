@@ -1,10 +1,30 @@
 # ASRC — Agent Security Runtime Container
 
+[日本語](README.ja.md)
+
 ASRC is a minimal OCI runtime for AI security agents. It supplies inspectable Kali CLI tools without a desktop, human login environment, embedded agent or runtime package installation. Images default to non-root; the opt-in active mode may run a single `full` container command as root with narrowly selected capabilities.
 
 ASRC is an image package, not an orchestrator. The caller owns authorization, scope, credentials, network policy, command history and evidence. A consumer such as Shirubeki can derive its worker image from ASRC and add its own agent.
 
 LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration packages, not ASRC profiles. They may use ASRC as a lower-level runtime, but provider SDKs, model credentials, attack scenarios and evaluation storage remain outside this image.
+
+## Project status
+
+ASRC is a development preview. The source and local build workflow are available
+for evaluation; native amd64 release validation and automated registry publication
+are still pending.
+
+| Environment | Build | Smoke |
+| --- | --- | --- |
+| Native arm64 (Podman) | All five profiles passed | All five passed |
+| amd64 under QEMU on arm64 | All five profiles passed | core, web and forensics passed; browser and full failed at Chromium sandbox startup |
+| Native amd64 | Not yet verified | Not yet verified |
+
+The QEMU environment failed the user-namespace operation required by the browser
+probe. Native amd64 behavior is still unverified. Keep the documented sandbox
+requirements when evaluating browser/full. See [amd64 verification](docs/amd64-verification.md)
+for the results and [implementation progress](docs/implementation-progress.md)
+for completed and remaining work.
 
 ## Images
 
@@ -39,6 +59,18 @@ make smoke-forensics
 
 `ASRC_ENGINE=podman` (or `make ENGINE=podman`) selects Podman explicitly. The runtime user is UID 1000, setuid/setgid bits and file capabilities are removed, and the baseline smoke test uses a read-only root filesystem with all capabilities dropped. Profile-specific smoke tests add only the capabilities documented below.
 
+Select a platform explicitly with `--platform linux/amd64` or `linux/arm64`
+(also available through `ASRC_PLATFORM`). Explicit platform builds default to
+separate tags such as `asrc:core-amd64`; an explicit `--tag` is preserved.
+Smoke checks the image architecture against its in-image identity and executes
+using that platform. Cross-platform execution requires an existing emulator;
+its results do not replace native release verification.
+
+```sh
+ASRC_ENGINE=podman scripts/build.sh --profile core --platform linux/amd64
+ASRC_ENGINE=podman scripts/smoke.sh asrc:core-amd64 core
+```
+
 ## Add a tool
 
 Create a derived, cached image rather than installing into a running inspection:
@@ -47,6 +79,20 @@ Create a derived, cached image rather than installing into a running inspection:
 scripts/build.sh --profile web --add amass --tag asrc:web-amass
 scripts/smoke.sh asrc:web-amass
 ```
+
+`--add` requires an explicit custom tag and cannot overwrite the standard local
+profile tags. Package stages follow `profiles/profiles.tsv`: `core -> web ->
+browser -> full`, with `core -> forensics` independent. Each row lists only the
+components added after its parent; `make check` checks the Dockerfile against it.
+`podman run --rm asrc:web asrc-info --json` prints source revision, contract hash, architecture, explicit
+extras, and installed-package manifest hash. `asrc-info --packages` prints the
+package inventory. Local builds with uncommitted files are marked dirty.
+
+Vendor or local `.deb` files can be installed at build time in a user-owned
+derived Dockerfile. The consumer owns package provenance, dependency resolution,
+hardening, inventory updates and conformance for that added layer; the validated
+ASRC builder does not verify it. Historical rolling packages may no longer be
+available.
 
 Package names are validated and resolved only through Kali's signed repository. Each image records installed versions in `/usr/local/share/asrc/packages.tsv`, its profile in `/usr/local/share/asrc/profile`, and package license texts under `/usr/share/doc/*/copyright`.
 

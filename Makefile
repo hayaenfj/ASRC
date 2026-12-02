@@ -12,6 +12,8 @@ help:
 
 check:
 	sh -n scripts/*.sh
+	sh -n tests/*.sh
+	sh tests/test-profiles.sh
 	@for profile in profiles/*.packages; do \
 		test -s "$$profile"; \
 		awk 'NF != 1 || $$0 !~ /^[a-z0-9][a-z0-9+.-]*$$/ { print FILENAME ":" FNR ": invalid package"; bad=1 } END { exit bad }' "$$profile"; \

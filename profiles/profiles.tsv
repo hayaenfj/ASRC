@@ -1,0 +1,6 @@
+profile	parent	components
+core	-	core
+web	core	web
+browser	web	browser
+forensics	core	forensics
+full	browser	forensics,full

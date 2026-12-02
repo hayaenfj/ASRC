@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1:-}" in
+    --json) exec cat /usr/local/share/asrc/identity.json ;;
+    --packages) exec cat /usr/local/share/asrc/packages.tsv ;;
+    '') ;;
+    *) echo 'usage: asrc-info [--json|--packages]' >&2; exit 2 ;;
+esac
+
 profile="$(cat /usr/local/share/asrc/profile)"
 packages="$(wc -l < /usr/local/share/asrc/packages.tsv | tr -d ' ')"
 printf 'ASRC profile=%s packages=%s arch=%s\n' "$profile" "$packages" "$(uname -m)"

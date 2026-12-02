@@ -4,15 +4,21 @@ set -eu
 profile=core
 tag=
 extras=
+platform="${ASRC_PLATFORM:-}"
 engine="${ASRC_ENGINE:-}"
 
 usage() {
-    echo "usage: scripts/build.sh [--profile core|web|browser|forensics|full] [--tag IMAGE] [--add PACKAGE ...]" >&2
+    echo "usage: scripts/build.sh [--profile core|web|browser|forensics|full] [--platform linux/amd64|linux/arm64] [--tag IMAGE] [--add PACKAGE ...]" >&2
     exit 2
 }
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --platform)
+            [ "$#" -ge 2 ] || usage
+            platform="$2"
+            shift 2
+            ;;
         --profile)
             [ "$#" -ge 2 ] || usage
             profile="$2"
@@ -37,15 +43,49 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$profile" in core|web|browser|forensics|full) ;; *) usage ;; esac
+case "$platform" in ''|linux/amd64|linux/arm64) ;; *) usage ;; esac
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+sh scripts/profile.sh "$profile" >/dev/null
+if [ -n "$extras" ]; then
+    [ -n "$tag" ] || { echo '--add requires an explicit custom --tag' >&2; exit 2; }
+    case "$tag" in
+        asrc:core|asrc:web|asrc:browser|asrc:forensics|asrc:full|asrc:*-amd64|asrc:*-arm64|*:*-20??.??.??-*)
+            echo 'custom builds cannot overwrite standard tags' >&2; exit 2 ;;
+    esac
+fi
+contract_hash=$(cat profiles/profiles.tsv profiles/*.packages | shasum -a 256 | cut -d ' ' -f 1)
+revision=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then revision="$revision-dirty"; fi
 if [ -z "$engine" ]; then
     if command -v docker >/dev/null 2>&1; then engine=docker
     elif command -v podman >/dev/null 2>&1; then engine=podman
     else echo "docker or podman is required" >&2; exit 1
     fi
 fi
-[ -n "$tag" ] || tag="asrc:$profile"
+if [ -z "$tag" ]; then
+    tag="asrc:$profile"
+    [ -z "$platform" ] || tag="$tag-${platform#linux/}"
+fi
+if [ -n "$platform" ]; then
+    # Explicit platform builds use separate default tags to preserve native images.
+    set -- --platform "$platform"
+else
+    set --
+fi
+
+"$engine" pull "$@" docker.io/kalilinux/kali-rolling:latest
+base=$("$engine" image inspect --format '{{index .RepoDigests 0}}' docker.io/kalilinux/kali-rolling:latest)
+case "$base" in
+    docker.io/kalilinux/kali-rolling@sha256:*) ;;
+    *) echo 'cannot resolve the official Kali base digest' >&2; exit 1 ;;
+esac
 
 exec "$engine" build --pull \
+    "$@" \
+    --build-arg "KALI_IMAGE=$base" \
+    --build-arg "ASRC_SOURCE_REVISION=$revision" \
+    --build-arg "ASRC_CONTRACT_HASH=$contract_hash" \
     --build-arg "ASRC_PROFILE=$profile" \
     --build-arg "ASRC_EXTRA_PACKAGES=$extras" \
     --tag "$tag" .
