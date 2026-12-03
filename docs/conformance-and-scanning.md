@@ -16,6 +16,15 @@ make ENGINE=podman conformance-web
 ASRC_ENGINE=podman scripts/conformance.sh asrc:full build/conformance.json
 ```
 
+Create the report's parent directory first (`mkdir -p build`). Direct
+`conformance.sh` invocations default to Podman; use `ASRC_ENGINE=docker` to
+select Docker explicitly (not yet verified). Make targets pass their selected
+engine. The report is still written on a failed suite, and the script returns
+nonzero; inspect both its JSON and stderr. `make check` checks source contracts;
+smoke checks runtime flags/identity/command presence; conformance adds the
+representative workflows below. A passed earlier stage does not replace a
+later stage.
+
 See [probe definitions](../tests/probes/README.md) for exact coverage. These are
 representative workflows, not a functional guarantee for every installed tool.
 They use generated local fixtures, a loopback HTTP server and a loopback SYN
@@ -37,6 +46,14 @@ containers-storage directly rather than exporting another full image archive.
 scripts/install-scanners.sh
 sudo scripts/scan.sh containers-storage:localhost/asrc:core build/evidence
 ```
+
+The containers-storage example requires the image to be in the same rootful
+Podman store as the scanner process; a rootless or remote VM image is a
+different store. Run scanning on that Linux engine host. For a custom scanner
+directory, use `scripts/install-scanners.sh DIRECTORY` and set
+`ASRC_SCANNER_BIN` to its absolute path when running `scan.sh`. Initial scans
+need vulnerability-database network access. A failed scanner/DB operation
+fails the command; the absence of a severity gate does not hide such errors.
 
 Outputs include:
 
@@ -73,6 +90,9 @@ SBOM hash, vulnerability-report hash and evidence-manifest hash. The manifest in
 turn binds identity, package inventory, probe results, logs and scan hashes.
 
 Download `evidence.tar.gz` and `release-set.json` from the same GitHub prerelease.
+Follow [the complete verification commands](releases.md#select-and-verify-a-complete-release)
+to compare the downloaded JSON with the attested OCI artifact and locate the
+selected evidence directory.
 Verify the signed release set first, compare the relevant manifest hash, then
 run `sha256sum -c evidence.sha256` and `sha256sum -c scan.sha256` in that evidence
 directory. Verify a child SBOM attestation using its recorded child digest:

@@ -11,7 +11,7 @@ LLM red-team frameworks such as DeepTeam and PyRIT are separate orchestration pa
 ## Project status
 
 ASRC is a development preview. GitHub Actions now defines native amd64/arm64 CI
-and manual GHCR publication. All ten native profile/platform combinations passed
+and weekly/manual GHCR publication. All ten native profile/platform combinations passed
 the [first hosted CI run](https://github.com/hayaenfj/ASRC/actions/runs/46842170526).
 See [CI and image publication](docs/releases.md)
 for release tags, digest pinning, provenance verification and current limits.
@@ -66,6 +66,15 @@ Kali vulnerability mapping remains unvalidated and zero matches do not mean clea
 
 ## Build and verify
 
+The host needs Git, Make, jq, a POSIX shell and standard Unix utilities
+(including `shasum`), plus a running Podman or Docker engine for Linux
+containers. `make check` needs no engine. On macOS/Windows, start the engine's
+Linux VM first and allocate storage for the image layers and build intermediates;
+the measured image sizes above are not peak-disk requirements. Browser/full
+execution also needs working unprivileged user namespaces for Chromium's sandbox.
+Podman is verified; Docker remains unverified. Use native amd64/arm64 when
+validating releases.
+
 ```sh
 make build-web
 make smoke-web
@@ -93,6 +102,12 @@ ASRC_ENGINE=podman scripts/smoke.sh asrc:core-amd64 core
 
 ## Add a tool
 
+Local builds default to the official Kali rolling base. To select a known base,
+set `ASRC_KALI_IMAGE=docker.io/kalilinux/kali-rolling@sha256:...` when invoking
+`scripts/build.sh`. This pins the base image only: APT still resolves current
+rolling packages during uncached install stages. Retain the resulting image
+digest for exact reuse; a base digest is not a historical package lock.
+
 Create a derived, cached image rather than installing into a running inspection:
 
 ```sh
@@ -101,12 +116,17 @@ scripts/smoke.sh asrc:web-amass
 ```
 
 `--add` requires an explicit custom tag and cannot overwrite the standard local
-profile tags. Package stages follow `profiles/profiles.tsv`: `core -> web ->
+profile tags. Repeat the flag for several packages, for example
+`--add amass --add dnsrecon`. Package stages follow `profiles/profiles.tsv`: `core -> web ->
 browser -> full`, with `core -> forensics` independent. Each row lists only the
 components added after its parent; `make check` checks the Dockerfile against it.
 `podman run --rm asrc:web asrc-info --json` prints source revision, contract hash, architecture, explicit
 extras, and installed-package manifest hash. `asrc-info --packages` prints the
 package inventory. Local builds with uncommitted files are marked dirty.
+
+For memory-analysis tools (Volatility 3 example), BBOT and Playwright CLI, see
+[derived-image recipes](docs/derived-images.md). They cover dependency locks,
+build-time installation, non-root execution and checks for the added layer.
 
 Vendor or local `.deb` files can be installed at build time in a user-owned
 derived Dockerfile. The consumer owns package provenance, dependency resolution,
@@ -119,6 +139,29 @@ Package names are validated and resolved only through Kali's signed repository. 
 The agent may request a missing package, but an external builder performs the image mutation. Standard inspections stay non-root; active `full` commands elevate explicitly. Both use an immutable package set identified by the image digest.
 
 ## Runtime contract
+
+For a non-root, offline command using a previously pulled image pinned by
+digest, create an output directory and run:
+
+```sh
+: "${ASRC_IMAGE:?Set the verified image digest}"
+mkdir -p work
+podman run --rm --read-only --network none --cap-drop ALL \
+  --security-opt no-new-privileges --pids-limit 256 --memory 2g \
+  --tmpfs /tmp:rw,noexec,nosuid,size=256m -v "$PWD/work:/work:rw" \
+  "$ASRC_IMAGE" sh -c 'asrc-info --json > /work/runtime.json'
+```
+
+The mounted directory must be writable by container UID 1000. For rootless
+Linux Podman, [`--userns=keep-id:uid=1000,gid=1000`](https://docs.podman.io/en/latest/markdown/podman-run.1.html)
+maps the caller to that UID/GID; VM and other engine mappings may differ.
+Mount evidence separately read-only (for example `-v "$PWD/evidence:/evidence:ro"`).
+On SELinux hosts, a dedicated private mount may also need `:Z` relabeling.
+`/tmp` (including HOME/cache) disappears when the container exits; save results
+under `/work`. The entrypoint runs the supplied command and returns its exit
+status. With no command, it prints `asrc-info`. For online tools, replace
+`--network none` with a caller-controlled network; ASRC itself does not enforce
+target scope.
 
 - Pass the agent command as the container command.
 - Mount one writable work directory at `/work`.

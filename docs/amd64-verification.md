@@ -3,7 +3,9 @@
 Update: [native GitHub Actions CI](https://github.com/hayaenfj/ASRC/actions/runs/46842170526)
 subsequently passed build and smoke for all five profiles on both native amd64
 and arm64. The QEMU observations below remain a record of the local limitation.
-The native build/smoke gap is closed; functional conformance remains pending.
+The native build/smoke gap is closed. Representative functional conformance was
+also subsequently published and verified for all ten native combinations; see
+[conformance and scanning](conformance-and-scanning.md#verified-publication).
 
 ## Environment and scope
 
@@ -82,5 +84,6 @@ were preserved. No `--no-sandbox`, `SYS_ADMIN`, or privileged workaround was use
 - The initially added architecture assertion had a shell quoting defect. It was
   corrected; core smoke subsequently passed on both amd64 and arm64.
 
-Native amd64 build/smoke and full functional conformance remain required before
-claiming native amd64 release validation.
+The local emulation results alone do not establish native amd64 release
+validation. The later native results linked above provide build/smoke and
+representative functional validation; full per-tool coverage remains incomplete.

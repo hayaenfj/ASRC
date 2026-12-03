@@ -8,7 +8,7 @@ ASRCは、AIセキュリティエージェント向けのOCIランタイムイ�
 
 ## 開発状況
 
-ASRCは開発プレビューです。GitHub Actionsでネイティブamd64/arm64のCIと、手動起動するGHCR公開を行います。[初回のホステッドCI](https://github.com/hayaenfj/ASRC/actions/runs/46842170526)では、全10組のビルド・smokeが成功しました。タグ、digest固定、来歴証明の検証、現時点の制限は[CI・イメージ公開手順](docs/releases.md)を参照してください。
+ASRCは開発プレビューです。GitHub Actionsでネイティブamd64/arm64のCIと、週次・手動起動のGHCR公開を行います。[初回のホステッドCI](https://github.com/hayaenfj/ASRC/actions/runs/46842170526)では、全10組のビルド・smokeが成功しました。タグ、digest固定、来歴証明の検証、現時点の制限は[CI・イメージ公開手順](docs/releases.md)を参照してください。
 
 | 環境 | ビルド | smoke |
 | --- | --- | --- |
@@ -50,6 +50,8 @@ podman pull ghcr.io/hayaenfj/asrc:web-2026.12.02-322545d-r46857678678a1
 
 ## ビルドと検証
 
+ホスト側にはGit、Make、jq、POSIX shellと標準Unixツール（`shasum` を含む）が必要です。ビルド・実行にはLinuxコンテナー用のPodmanまたはDockerエンジンを起動します。`make check` だけならエンジンは不要です。macOS／Windowsでは先にエンジンのLinux VMを起動し、イメージとビルド中間層を置く空き容量を確保してください。上記のイメージ容量はビルド時の最大必要容量ではありません。browser/fullの実行にはChromium sandbox用の非特権user namespaceも必要です。検証済みエンジンはPodmanで、Dockerは未検証です。リリース検証にはネイティブamd64/arm64を使います。
+
 ```sh
 make build-web
 make smoke-web
@@ -72,7 +74,9 @@ ASRC_ENGINE=podman scripts/smoke.sh asrc:core-amd64 core
 
 ## ツールの追加
 
-追加パッケージはビルド時に導入します。
+ローカルビルドは既定で公式Kali rollingを使います。既知のベースを使う場合は、`scripts/build.sh` の実行時に `ASRC_KALI_IMAGE=docker.io/kalilinux/kali-rolling@sha256:...` を設定します。固定するのはベースイメージだけで、キャッシュが使われないインストール段階のAPTは現在のrollingパッケージを解決します。同一環境を再利用するには完成イメージのdigestを保存してください。ベースdigestだけで過去のパッケージを固定できるわけではありません。
+
+追加パッケージはビルド時に導入します。複数指定する場合は `--add amass --add dnsrecon` のように `--add` を繰り返します。
 
 ```sh
 scripts/build.sh --profile web --add amass --tag asrc:web-amass
@@ -80,6 +84,8 @@ scripts/smoke.sh asrc:web-amass
 ```
 
 `--add` には独自の `--tag` が必須です。標準のローカルプロファイルタグは上書きできません。パッケージ名を検証し、Kaliの署名付きリポジトリで解決します。エージェントが不足パッケージを要求しても、イメージを変更するのは外部のビルダーです。
+
+メモリー解析ツール（Volatility 3の例）、BBOT、Playwright CLIの追加方法は[派生イメージの作成手順](docs/derived-images.ja.md)を参照してください。依存関係の固定、ビルド時の導入、非root実行、追加レイヤーの検証を説明しています。
 
 独自の `.deb` は、利用側が管理する派生Dockerfileでビルド時に追加できます。そのレイヤーの署名・出所、依存解決、ハードニング、機能検証、台帳更新は利用側の責任です。ASRCの標準ビルダーによる検証結果は、その追加レイヤーを保証しません。過去のrollingパッケージが入手できる保証はありません。
 
@@ -93,6 +99,21 @@ podman run --rm asrc:web asrc-info --packages
 JSONにはソースrevision、契約ハッシュ、Kaliベースdigest、アーキテクチャ、追加パッケージ、パッケージ台帳のハッシュを記録します。未コミット変更があるローカルビルドにはdirty印が付きます。外部のイメージdigestが内容識別の正本です。
 
 ## 実行時の契約
+
+検証済みdigestで固定し、取得済みのイメージを非root・ネットワークなしで実行する例です。
+
+```sh
+: "${ASRC_IMAGE:?Set the verified image digest}"
+mkdir -p work
+podman run --rm --read-only --network none --cap-drop ALL \
+  --security-opt no-new-privileges --pids-limit 256 --memory 2g \
+  --tmpfs /tmp:rw,noexec,nosuid,size=256m -v "$PWD/work:/work:rw" \
+  "$ASRC_IMAGE" sh -c 'asrc-info --json > /work/runtime.json'
+```
+
+マウント先はコンテナーのUID 1000で書き込める必要があります。Linuxのrootless Podmanでは [`--userns=keep-id:uid=1000,gid=1000`](https://docs.podman.io/en/latest/markdown/podman-run.1.html) で呼び出し元をそのUID/GIDへ対応させられます。VMや他エンジンでは対応が異なる場合があります。証拠は別途、例えば `-v "$PWD/evidence:/evidence:ro"` で読み取り専用にします。SELinux環境では、専用の非共有マウントに `:Z` によるラベル付けも必要な場合があります。
+
+HOME・キャッシュを含む `/tmp` はコンテナー終了時に消えるため、残す結果は `/work` へ保存します。entrypointは渡されたコマンドを実行し、終了コードを返します。コマンド省略時は `asrc-info` を表示します。外部通信するツールでは `--network none` を利用側が制御するネットワークに替えてください。ASRC自体は対象範囲を制御しません。
 
 - エージェントが実行するコマンドをコンテナーのコマンドとして渡します。
 - 書き込み先として `/work` をマウントします。
